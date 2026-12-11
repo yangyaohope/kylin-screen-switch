@@ -1,17 +1,49 @@
-# 麒麟 V10 SP1 双屏工具集
+# 麒麟 V10 SP1 双屏工具集 | Kylin OS Dual-Monitor Toolkit for X11
 
-免费、可全程离线安装的 Linux 双屏增强脚本集合，面向**银河麒麟桌面 V10 SP1**（基于 Ubuntu 20.04 focal）。
+> **一句话 / TL;DR**：给银河麒麟 V10 SP1 的**免费、可离线安装**双屏工具——用快捷键把「光标 + 键盘焦点」一起切到另一块屏；关掉副屏时把该屏上的窗口自动收回主屏，并可一键撤销还原。A free, fully offline dual-monitor / multi-monitor toolkit for Kylin OS V10 SP1 on X11, built with `xdotool`, `wmctrl` and `xrandr`.
 
 解决两件事：
 
 1. **光标与焦点一起跨屏**：对齐 macOS 上 Hammerspoon 的效果。按快捷键后光标跳到另一块屏，同时把该屏上的窗口激活为活动窗口；之后 PageDown、空格、方向键、滚轮都作用在新屏幕上，而不是「只有鼠标过去、实际动作还在原屏」。
 2. **关掉副屏后，那块屏上的窗口自动回到亮着的屏幕**，并且可以**一键撤销**，把窗口按原坐标放回原来的屏幕。
 
-> 全部依赖已打包进仓库，`install.sh` 不需要联网、不需要 apt 源，x86_64 与 ARM64 都支持。
+> 全部依赖已打包进仓库，`install.sh` 不需要联网、不需要 apt 源，x86_64（amd64）与 ARM64（飞腾、鲲鹏）都支持，单个成品包不到 1 MB。
 
 ---
 
-## 一、前提（重要）
+## English summary
+
+**kylin-screen-switch** is a free, fully offline **dual-monitor / multi-monitor toolkit** for **Kylin OS (银河麒麟) Desktop V10 SP1** and other Ubuntu 20.04 focal-based X11 desktops. It fixes two problems the UKUI desktop does not handle:
+
+1. **Moving the mouse is not enough.** On a multihead X11 setup, warping the pointer to the second screen leaves keyboard focus and scroll events on the old window. This project moves the cursor **and** activates a window on the target monitor, so PageDown, arrow keys and the mouse wheel act on the new screen — the behaviour Mac users get from **Hammerspoon**.
+2. **Windows disappear when a monitor is turned off.** The windows are still alive, just drawn on the now-black screen; clicking the launcher only re-activates them. A resident guard detects orphaned windows via `xrandr` geometry, DRM sysfs connector status, udev hotplug events and direct window-geometry inspection, then moves them back to the remaining screen together with the pointer. An **undo** action re-enables dual-head mode and restores every window to its original monitor, position and size.
+
+Built on `xdotool`, `wmctrl` and `xrandr`; ships with pre-downloaded `.deb` packages for **amd64** and **arm64** (FeiTeng / Kunpeng), installed by a single `bash install.sh` with no network access. **Wayland is not supported** — these X11 tools cannot work there; choose `X11` / `UKUI on Xorg` at login. If a display keeps its **EDID / HPD** asserted after power-off (common with VGA cables, KVM switches and adapters), the kernel reports nothing and fully passive auto-recovery is impossible; the included one-click software "turn off secondary monitor" action is the 100% reliable fallback.
+
+Keywords: Kylin OS V10 SP1, 银河麒麟, UKUI, X11, dual monitor, multihead, focus follows mouse, mouse warp, xdotool mousemove, wmctrl, xrandr --off, monitor hotplug, EDID, HPD, window management, Hammerspoon alternative on Linux, offline installer, dpkg -i, arm64.
+
+---
+
+## 目录 / Contents
+
+- [一、前提与环境要求 Requirements](#requirements)
+- [二、快速开始 Quick start / offline install](#quickstart)
+- [三、配置快捷键 Keyboard shortcuts](#shortcuts)
+- [四、实现原理 How it works](#howitworks)
+- [五、目录结构 Repository layout](#layout)
+- [六、日志与排错 Logs & troubleshooting](#troubleshooting)
+- [七、常见问题 FAQ](#faq)
+- [八、版本与验证 Changelog & validation](#changelog)
+- [九、相关术语 Related search terms](#terms)
+- [十、第三方组件声明 Third-party components & references](#thirdparty)
+
+详细使用说明见 [`docs/full-offline-bundle.md`](docs/full-offline-bundle.md)（完整离线包）与 [`docs/undo-increment.md`](docs/undo-increment.md)（撤销增量包）；成品包在 [`releases/`](releases/) 或 [Releases 页面](../../releases)。
+
+---
+
+<a id="requirements"></a>
+
+## 一、前提与环境要求 Requirements
 
 | 项目 | 要求 |
 |---|---|
@@ -32,11 +64,13 @@ loginctl show-session $XDG_SESSION_ID -p Type
 
 ---
 
-## 二、快速开始
+<a id="quickstart"></a>
+
+## 二、快速开始 Quick start / offline install
 
 ### 方式 A：下载成品包（推荐，内网/离线传递最方便）
 
-到本仓库的 **Releases** 页下载下面这个文件（约 570 KB，只有一个分片）：
+到本仓库的 **Releases** 页下载下面这个文件（约 570 KB，只有一个分片，小于 100 MB）：
 
 ```
 kylin-screen-switch-offline-final.tar.gz.part001
@@ -78,7 +112,9 @@ bash install.sh
 
 ---
 
-## 三、配置快捷键
+<a id="shortcuts"></a>
+
+## 三、配置快捷键 Keyboard shortcuts
 
 **系统设置 → 设备/键盘 → 快捷键 → 自定义快捷键 → 添加**
 
@@ -100,7 +136,9 @@ bash install.sh
 
 ---
 
-## 四、实现要点
+<a id="howitworks"></a>
+
+## 四、实现原理 How it works
 
 ### 跨屏切换为什么不是「只移鼠标」
 
@@ -145,11 +183,13 @@ bash install.sh
 
 ---
 
-## 五、目录结构
+<a id="layout"></a>
+
+## 五、目录结构 Repository layout
 
 ```
 kylin-screen-switch/
-├── README.md                    本文件
+├── README.md                    本文件（中英双语）
 ├── install.sh                   一键安装 + 自检（自动识别 amd64 / arm64）
 ├── switch_screen.sh             跨屏切换核心脚本
 ├── next.sh / prev.sh            无参数包装，供快捷方式调用
@@ -185,7 +225,9 @@ sha256sum -c SHA256SUMS            # Linux
 
 ---
 
-## 六、日志与排错
+<a id="troubleshooting"></a>
+
+## 六、日志与排错 Logs & troubleshooting
 
 所有日志在 `~/.cache/kylin-screen-switch/`：
 
@@ -207,7 +249,42 @@ sha256sum -c SHA256SUMS            # Linux
 
 ---
 
-## 七、版本与验证
+<a id="faq"></a>
+
+## 七、常见问题 FAQ
+
+**Q：Wayland 会话能用吗？**
+A：不能。`xdotool`、`wmctrl`、`xrandr` 都是 X11 工具，在 Wayland 下无法控制窗口与指针。登录界面选择 `X11` / `UKUI on Xorg` 后重新登录即可，脚本本身不需要修改。
+
+**Q：关掉显示器电源后，窗口为什么没有自动回到主屏？**
+A：先看 `~/.cache/kylin-screen-switch/auto-guard.log`。若 `orphan windows` 一直为 0，且 `xrandr --query` 与 `/sys/class/drm/*/status` 在关屏前后都不变，说明该显示器断电后 EDID / HPD 仍被保持（常见于 VGA、KVM 切换器、转接头），Linux 没有任何事件可感知。可观测信号已穷举，被动全自动在此硬件条件下做不到。改用桌面「关闭副屏」图标或 `Ctrl+Alt+Down`，或把副屏换成 HDMI / DP 直连。
+
+**Q：不联网、内网机器能装吗？**
+A：能。`debs/amd64/` 与 `debs/arm64/` 里已经放好 5 个依赖的 `.deb`，`install.sh` 优先用本地 `apt-get install` / `dpkg -i`，不访问网络。成品包不到 1 MB，只有一个分片，方便摆渡。
+
+**Q：支持飞腾、鲲鹏等 ARM 机器吗？**
+A：支持。`install.sh` 用 `uname -m` 判断 amd64 / arm64，自动选对应目录的 deb。
+
+**Q：和 macOS 上的 Hammerspoon 是什么关系？**
+A：不是移植，而是用 X11 工具复现同一个效果：切换后不只是光标过去，键盘焦点与滚轮也落在目标屏。Hammerspoon 依赖 macOS Accessibility API，Linux 上这里用 `xdotool` + `wmctrl` + `xrandr` 实现。
+
+**Q：只移动了光标，翻页和滚轮还在原屏，怎么排查？**
+A：看 `error.log` 末尾的 `winid=`。若为 `<none>`，说明目标屏在那个位置没有可激活的窗口——先在该屏放一个窗口，或确认 `wmctrl -lG` 能列出它。
+
+**Q：怎么把收回的窗口放回副屏？**
+A：按 `Ctrl+Alt+Z` 或双击桌面「撤销收回窗口」图标。`Ctrl+Alt+Up` 只恢复屏幕输出、不动窗口位置，不是完整撤销。
+
+**Q：Ubuntu / 其他 Linux 发行版能用吗？**
+A：主要针对银河麒麟 V10 SP1（UKUI）验证，但依赖来自 Ubuntu 20.04 focal，任何 X11 多屏桌面理论上都可用；快捷键配置入口和 `.desktop` 路径需按发行版调整。
+
+**Q：安装后需要注销重新登录吗？**
+A：不需要。deb 安装、脚本部署、快捷键绑定都是即时生效；只有从 Wayland 切到 X11 会话才需要重新登录。
+
+---
+
+<a id="changelog"></a>
+
+## 八、版本与验证 Changelog & validation
 
 当前为 **v6**。关键修复历程：
 
@@ -220,6 +297,28 @@ sha256sum -c SHA256SUMS            # Linux
 
 ---
 
-## 八、第三方组件声明
+<a id="terms"></a>
+
+## 九、相关术语 Related search terms
+
+本项目的常见叫法与相关问题，便于检索：
+
+- 中文：银河麒麟 V10 SP1、麒麟操作系统、国产操作系统、信创桌面、UKUI、双屏 / 多屏 / 扩展模式、光标跨屏、焦点跟随鼠标、翻页滚动到另一屏、关屏后窗口不见、显示器热插拔、窗口自动回主屏、撤销窗口移动、离线安装、离线依赖包、飞腾 / 鲲鹏 ARM64。
+- English: Kylin OS dual monitor, multihead X11, focus follows mouse across screens, move mouse pointer to second monitor with keyboard focus, xdotool mousemove --screen, wmctrl activate window on monitor, xrandr --output --off, monitor hotplug / HPD / EDID not detected, rescue off-screen windows Linux, Hammerspoon alternative for Linux, offline .deb installer, Ubuntu 20.04 focal, Wayland not supported.
+
+---
+
+<a id="thirdparty"></a>
+
+## 十、第三方组件声明 Third-party components & references
 
 `debs/` 下是 Ubuntu 20.04 focal 官方仓库分发的开源二进制包，版权与许可证归各自上游所有（详见每个包内 `/usr/share/doc/<pkg>/copyright`），本仓库不对其主张权利。仓库根目录的 shell 脚本与文档为本项目编写。
+
+相关工具与文档：
+
+- [xdotool](https://github.com/jordansissel/xdotool) — X11 鼠标/键盘模拟与窗口操作
+- [Ubuntu packages: wmctrl](https://packages.ubuntu.com/focal/wmctrl) / [xdotool](https://packages.ubuntu.com/focal/xdotool) — 本仓库离线 deb 的来源
+- [ArchWiki: xrandr](https://wiki.archlinux.org/title/Xrandr) — RandR 多屏布局参考
+- [Hammerspoon](https://www.hammerspoon.org/) — macOS 上对应的效果参照
+
+如果这个项目帮到你，欢迎点个 Star，方便更多遇到同样问题的人搜到它；问题与改进建议请提 Issue。
